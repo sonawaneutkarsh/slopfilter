@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slopfilter"
+version = "0.1.0"
+description = "Deterministic, zero-LLM pull request and issue triage gate for open-source maintainers."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Utkarsh Sonawane" }]
+keywords = ["github", "pull-request", "triage", "maintainer", "ai-slop", "github-actions"]
+dependencies = [
+    "PyYAML>=6.0",
+    "requests>=2.31",
+    "scikit-learn>=1.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/sonawaneutkarsh/slopfilter"
+Repository = "https://github.com/sonawaneutkarsh/slopfilter"
+Issues = "https://github.com/sonawaneutkarsh/slopfilter/issues"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+slopfilter = "slopfilter.cli:main"
+
+[tool.setuptools.package-data]
+slopfilter = ["fixtures/*.json"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["slopfilter*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"

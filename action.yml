@@ -1,0 +1,48 @@
+name: "Slopfilter"
+description: "Deterministic, zero-LLM triage gate for incoming pull requests and issues."
+
+inputs:
+  github-token:
+    description: "GitHub token used for REST API calls (defaults to github.token)."
+    required: false
+    default: ${{ github.token }}
+  dry-run:
+    description: "Log the verdict and signals without applying labels, comments, or closing."
+    required: false
+    default: "false"
+  config-path:
+    description: "Path to .slopfilter.yml configuration file."
+    required: false
+    default: ".slopfilter.yml"
+
+outputs:
+  score:
+    description: "Numeric slop score (0-100)."
+    value: ${{ steps.run-slopfilter.outputs.score }}
+  label:
+    description: "Assigned verdict label (likely-slop, needs-info, or looks-real)."
+    value: ${{ steps.run-slopfilter.outputs.label }}
+  signals:
+    description: "JSON array of fired deterministic signals."
+    value: ${{ steps.run-slopfilter.outputs.signals }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install Slopfilter
+      shell: bash
+      run: python -m pip install --no-cache-dir "${{ github.action_path }}"
+
+    - name: Run Slopfilter triage
+      id: run-slopfilter
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        SLOPFILTER_DRY_RUN: ${{ inputs.dry-run }}
+        SLOPFILTER_CONFIG: ${{ inputs.config-path }}
+      run: python -m slopfilter.action_entrypoint

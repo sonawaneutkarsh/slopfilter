@@ -1,0 +1,14 @@
+# Slopfilter configuration. All fields optional; these are the defaults.
+thresholds:
+  likely_slop: 60
+  needs_info: 30
+
+labels:
+  likely_slop: likely-slop
+  needs_info: needs-info
+  looks_real: looks-real
+
+require_ai_disclosure: false
+exempt_bots: true
+auto_close: false
+auto_close_threshold: 80

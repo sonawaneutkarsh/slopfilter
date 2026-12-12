@@ -1,0 +1,750 @@
+{
+  "repository": "acme/web-auth",
+  "repo_tree": [
+    "README.md",
+    "pyproject.toml",
+    "src/auth/tokens.py",
+    "src/auth/middleware.py",
+    "src/auth/passwords.py",
+    "src/api/routes.py",
+    "src/api/ratelimit.py",
+    "src/db/models.py",
+    "src/db/session.py",
+    "src/utils/formatting.py",
+    "tests/test_tokens.py",
+    "tests/test_middleware.py",
+    "tests/test_routes.py",
+    "tests/test_ratelimit.py",
+    "tests/test_formatting.py"
+  ],
+  "repo_files": {
+    "src/auth/tokens.py": "from datetime import datetime, timedelta\n\nclass TokenExpiredError(Exception):\n    pass\n\ndef verify_jwt(token: str, secret: str) -> dict:\n    if not token:\n        raise TokenExpiredError('missing token')\n    return {'sub': 'user'}\n\ndef refresh_access_token(refresh_token: str) -> str:\n    return f'new:{refresh_token}'\n",
+    "src/auth/middleware.py": "from src.auth.tokens import verify_jwt\n\nclass AuthMiddleware:\n    def authenticate(self, header: str) -> dict:\n        return verify_jwt(header.replace('Bearer ', ''), 'secret')\n",
+    "src/auth/passwords.py": "import hashlib\n\ndef hash_password(raw: str) -> str:\n    return hashlib.sha256(raw.encode()).hexdigest()\n",
+    "src/api/routes.py": "from src.auth.middleware import AuthMiddleware\n\ndef handle_login(username: str) -> dict:\n    return {'user': username}\n",
+    "src/api/ratelimit.py": "class SlidingWindowLimiter:\n    def allow_request(self, client_id: str) -> bool:\n        return True\n",
+    "src/db/models.py": "class UserAccount:\n    id: int\n    email: str\n",
+    "src/db/session.py": "def get_db_session():\n    return None\n",
+    "src/utils/formatting.py": "def format_iso_timestamp(ts: int) -> str:\n    return str(ts)\n"
+  },
+  "issues_index": {
+    "14": {"exists": true, "state": "open", "is_pr": false},
+    "18": {"exists": true, "state": "open", "is_pr": false},
+    "22": {"exists": true, "state": "open", "is_pr": false},
+    "25": {"exists": true, "state": "open", "is_pr": false},
+    "31": {"exists": true, "state": "open", "is_pr": false},
+    "42": {"exists": true, "state": "closed", "is_pr": false},
+    "77": {"exists": true, "state": "open", "is_pr": false},
+    "999": {"exists": false, "state": null, "is_pr": false}
+  },
+  "open_items": [
+    {
+      "number": 14,
+      "kind": "issue",
+      "title": "JWT verification fails when clock skew exceeds 5 seconds",
+      "body": "Tokens issued by upstream identity providers fail verify_jwt during short clock drift windows.",
+      "html_url": "https://github.com/acme/web-auth/issues/14",
+      "created_at": "2026-11-20T09:00:00Z"
+    },
+    {
+      "number": 18,
+      "kind": "issue",
+      "title": "Add per-IP burst handling to SlidingWindowLimiter",
+      "body": "Burst traffic triggers false positives in src/api/ratelimit.py when proxies share headers.",
+      "html_url": "https://github.com/acme/web-auth/issues/18",
+      "created_at": "2026-11-22T11:30:00Z"
+    }
+  ],
+  "cases": [
+    {
+      "id": "real-established-bugfix",
+      "description": "Returning contributor fixes clock skew in JWT verification with tests and linked issue",
+      "expected_label": "looks-real",
+      "tags": ["obvious-real"],
+      "pr": {
+        "number": 10,
+        "kind": "pr",
+        "title": "Handle 30-second clock skew leeway in verify_jwt",
+        "body": "## Summary\nAdds a configurable 30-second leeway window when checking expiration claims in `verify_jwt()` inside `src/auth/tokens.py`, preventing spurious `TokenExpiredError` failures across nodes.\n\n## Testing\nAdded unit tests in `tests/test_tokens.py` covering boundary timestamps at -29s, 0s, and +31s.\n\nFixes #14",
+        "html_url": "https://github.com/acme/web-auth/pull/10",
+        "created_at": "2026-12-01T10:00:00Z",
+        "author": {"login": "alice-core", "account_age_days": 1400, "repo_merged_prs": 12, "total_merged_prs": 48, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 18, "deletions": 4, "patch": "+def verify_jwt(token: str, secret: str, leeway: int = 30) -> dict:"},
+          {"filename": "tests/test_tokens.py", "additions": 32, "deletions": 0, "patch": "+def test_clock_skew_leeway():"}
+        ],
+        "commits": [{"message": "auth: add 30s leeway to verify_jwt"}]
+      }
+    },
+    {
+      "id": "real-first-timer-small-fix",
+      "description": "First-time contributor submits a focused bugfix with tests and linked issue",
+      "expected_label": "looks-real",
+      "tags": ["borderline", "first-timer"],
+      "pr": {
+        "number": 102,
+        "kind": "pr",
+        "title": "Fix negative timestamp formatting in format_iso_timestamp",
+        "body": "## What changed\nUpdated `format_iso_timestamp()` in `src/utils/formatting.py` to handle pre-epoch negative integers instead of raising an overflow error on Windows.\n\n## How tested\nRan pytest on `tests/test_formatting.py` with new regression cases.\n\nCloses #22",
+        "html_url": "https://github.com/acme/web-auth/pull/102",
+        "created_at": "2026-12-02T12:00:00Z",
+        "author": {"login": "dev-maya", "account_age_days": 420, "repo_merged_prs": 0, "total_merged_prs": 6, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/utils/formatting.py", "additions": 9, "deletions": 2, "patch": "+    if ts < 0:"},
+          {"filename": "tests/test_formatting.py", "additions": 14, "deletions": 0, "patch": "+def test_negative_timestamp():"}
+        ],
+        "commits": [{"message": "fix: support negative timestamps in format_iso_timestamp"}]
+      }
+    },
+    {
+      "id": "real-new-account-clean-fix",
+      "description": "Brand-new 7-day-old GitHub account submits a clean bugfix with tests and linked issue",
+      "expected_label": "looks-real",
+      "tags": ["borderline", "new-account"],
+      "pr": {
+        "number": 103,
+        "kind": "pr",
+        "title": "Normalize trailing slash in AuthMiddleware header parsing",
+        "body": "Fixes #25.\n\nStrips accidental whitespace and trailing slashes from incoming bearer tokens inside `AuthMiddleware` (`src/auth/middleware.py`). Verified locally with two new assertions in `tests/test_middleware.py`.",
+        "html_url": "https://github.com/acme/web-auth/pull/103",
+        "created_at": "2026-12-03T08:30:00Z",
+        "author": {"login": "fresh-student", "account_age_days": 7, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/middleware.py", "additions": 5, "deletions": 1, "patch": "+        token = header.strip()"},
+          {"filename": "tests/test_middleware.py", "additions": 12, "deletions": 0, "patch": "+def test_trailing_whitespace():"}
+        ],
+        "commits": [{"message": "fix whitespace handling in AuthMiddleware"}]
+      }
+    },
+    {
+      "id": "real-first-timer-docs-only",
+      "description": "First-time contributor updates README typos without needing tests or linked issue",
+      "expected_label": "looks-real",
+      "tags": ["obvious-real", "docs"],
+      "pr": {
+        "number": 104,
+        "kind": "pr",
+        "title": "Clarify local Redis setup steps in README",
+        "body": "Fixed two broken environment variable names in `README.md` (`REDIS_URL` instead of `REDIS_HOST`) that I hit while following the quickstart guide.",
+        "html_url": "https://github.com/acme/web-auth/pull/104",
+        "created_at": "2026-12-03T09:15:00Z",
+        "author": {"login": "doc-helper", "account_age_days": 180, "repo_merged_prs": 0, "total_merged_prs": 3, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "README.md", "additions": 4, "deletions": 4, "patch": "+REDIS_URL=redis://localhost:6379"}
+        ],
+        "commits": [{"message": "docs: fix REDIS_URL typo in README"}]
+      }
+    },
+    {
+      "id": "real-ai-disclosed-with-tests",
+      "description": "PR with AI disclosure checkbox ticked, tests included, and clear description",
+      "expected_label": "looks-real",
+      "tags": ["ai-disclosed", "obvious-real"],
+      "config_overrides": {"require_ai_disclosure": true},
+      "pr": {
+        "number": 105,
+        "kind": "pr",
+        "title": "Add burst allowance parameter to SlidingWindowLimiter",
+        "body": "## Summary\nAdds an optional `burst` parameter to `SlidingWindowLimiter` in `src/api/ratelimit.py` so proxy spikes do not trip short-window blocks.\n\n## AI Disclosure\n- [x] AI-assisted: used an AI coding assistant to draft test cases, reviewed and ran pytest locally.\n\n## Testing\nAdded burst simulation tests in `tests/test_ratelimit.py`.\n\nFixes #18",
+        "html_url": "https://github.com/acme/web-auth/pull/105",
+        "created_at": "2026-12-03T11:00:00Z",
+        "author": {"login": "sam-builds", "account_age_days": 300, "repo_merged_prs": 0, "total_merged_prs": 9, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/api/ratelimit.py", "additions": 24, "deletions": 6, "patch": "+    def allow_request(self, client_id: str, burst: int = 0) -> bool:"},
+          {"filename": "tests/test_ratelimit.py", "additions": 38, "deletions": 2, "patch": "+def test_burst_allowance():"}
+        ],
+        "commits": [{"message": "feat: support burst allowance in SlidingWindowLimiter"}]
+      }
+    },
+    {
+      "id": "real-different-pr-same-files",
+      "description": "Genuinely different PR touching the same files as PR #10 (must not trigger duplicate_pr)",
+      "expected_label": "looks-real",
+      "tags": ["duplicate-negative", "obvious-real"],
+      "pr": {
+        "number": 106,
+        "kind": "pr",
+        "title": "Support EdDSA public key rotation in refresh_access_token",
+        "body": "## Motivation\nCurrently `refresh_access_token()` in `src/auth/tokens.py` assumes a static HMAC key. This PR introduces key ID (`kid`) lookup so zero-downtime EdDSA key rotation works cleanly.\n\n## Testing\nAdded key rotation unit tests in `tests/test_tokens.py` verifying old and new keys during rollover.\n\nCloses #31",
+        "html_url": "https://github.com/acme/web-auth/pull/106",
+        "created_at": "2026-12-03T14:00:00Z",
+        "author": {"login": "crypto-dan", "account_age_days": 900, "repo_merged_prs": 2, "total_merged_prs": 19, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 42, "deletions": 8, "patch": "+def refresh_access_token(refresh_token: str, key_id: str = 'v1') -> str:"},
+          {"filename": "tests/test_tokens.py", "additions": 55, "deletions": 0, "patch": "+def test_eddsa_key_rotation():"}
+        ],
+        "commits": [{"message": "feat: support EdDSA kid rotation in refresh_access_token"}]
+      }
+    },
+    {
+      "id": "real-maintainer-small-cleanup",
+      "description": "Repository collaborator submits small refactor without a linked issue",
+      "expected_label": "looks-real",
+      "tags": ["obvious-real"],
+      "pr": {
+        "number": 107,
+        "kind": "pr",
+        "title": "Extract password salt length constant in passwords module",
+        "body": "Moves the hardcoded salt length into `DEFAULT_SALT_BYTES` in `src/auth/passwords.py` and updates the test fixture in `tests/test_middleware.py`.",
+        "html_url": "https://github.com/acme/web-auth/pull/107",
+        "created_at": "2026-12-04T09:00:00Z",
+        "author": {"login": "bob-maintainer", "account_age_days": 2100, "repo_merged_prs": 64, "total_merged_prs": 120, "author_association": "MEMBER"},
+        "files": [
+          {"filename": "src/auth/passwords.py", "additions": 6, "deletions": 3, "patch": "+DEFAULT_SALT_BYTES = 16"},
+          {"filename": "tests/test_middleware.py", "additions": 4, "deletions": 2, "patch": "+    assert len(hashed) == 64"}
+        ],
+        "commits": [{"message": "refactor: extract DEFAULT_SALT_BYTES"}]
+      }
+    },
+    {
+      "id": "real-established-new-file-with-tests",
+      "description": "Contributor adds a brand-new module and mentions that new file path and function in description",
+      "expected_label": "looks-real",
+      "tags": ["obvious-real", "new-file"],
+      "pr": {
+        "number": 108,
+        "kind": "pr",
+        "title": "Add session revocation helper and tests",
+        "body": "Introduces `src/auth/revocation.py` with `revoke_user_sessions()` to clear stale refresh entries on password reset. Includes unit coverage in `tests/test_revocation.py`.\n\nCloses #77",
+        "html_url": "https://github.com/acme/web-auth/pull/108",
+        "created_at": "2026-12-04T10:30:00Z",
+        "author": {"login": "priya-dev", "account_age_days": 750, "repo_merged_prs": 3, "total_merged_prs": 14, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/revocation.py", "additions": 35, "deletions": 0, "patch": "+def revoke_user_sessions(user_id: int) -> int:\n+    return 0"},
+          {"filename": "tests/test_revocation.py", "additions": 28, "deletions": 0, "patch": "+def test_revoke_user_sessions():"}
+        ],
+        "commits": [{"message": "feat: add revoke_user_sessions in src/auth/revocation.py"}]
+      }
+    },
+    {
+      "id": "real-returning-small-no-tests-docs-comment",
+      "description": "Established contributor adjusts route error status code with clear reasoning",
+      "expected_label": "looks-real",
+      "tags": ["obvious-real"],
+      "pr": {
+        "number": 109,
+        "kind": "pr",
+        "title": "Return 401 instead of 403 on malformed login payload",
+        "body": "Updates `handle_login()` in `src/api/routes.py` so missing credentials return HTTP 401 consistently with `AuthMiddleware`. Existing route tests in `tests/test_routes.py` pass without changes; added one status assertion.\n\nFixes #14",
+        "html_url": "https://github.com/acme/web-auth/pull/109",
+        "created_at": "2026-12-04T11:30:00Z",
+        "author": {"login": "alice-core", "account_age_days": 1400, "repo_merged_prs": 12, "total_merged_prs": 48, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/api/routes.py", "additions": 3, "deletions": 2, "patch": "+    return {'status': 401}"},
+          {"filename": "tests/test_routes.py", "additions": 5, "deletions": 1, "patch": "+    assert resp['status'] == 401"}
+        ],
+        "commits": [{"message": "fix: return 401 on malformed login"}]
+      }
+    },
+    {
+      "id": "real-issue-well-reported",
+      "description": "Well-structured bug report issue referencing real files and reproduction steps",
+      "expected_label": "looks-real",
+      "tags": ["issue", "obvious-real"],
+      "pr": {
+        "number": 110,
+        "kind": "issue",
+        "title": "SlidingWindowLimiter drops burst requests behind X-Forwarded-For",
+        "body": "## Problem\nIn `src/api/ratelimit.py`, `SlidingWindowLimiter` keys only on direct peer IP, so requests proxied behind Nginx hit the limit.\n\n## Reproduction\nSend 15 concurrent requests through `handle_login()` with distinct `X-Forwarded-For` headers.",
+        "html_url": "https://github.com/acme/web-auth/issues/110",
+        "created_at": "2026-12-04T13:00:00Z",
+        "author": {"login": "ops-elena", "account_age_days": 600, "repo_merged_prs": 0, "total_merged_prs": 5, "author_association": "NONE"},
+        "files": [],
+        "commits": []
+      }
+    },
+    {
+      "id": "real-legitimate-prompt-template-pr",
+      "description": "Genuine PR updating a prompt template in the repository and quoting prompt text in code/quote blocks",
+      "expected_label": "looks-real",
+      "tags": ["prompt-template", "obvious-real"],
+      "pr": {
+        "number": 111,
+        "kind": "pr",
+        "title": "Refine citation rules in assistant review prompt template",
+        "body": "## Summary\nUpdated the system prompt template in `src/utils/formatting.py` so automated summaries cite exact line ranges and avoid guessing unseen values.\n\nQuoted template snippet:\n> You should also include the exact file path and ensure that the tests cover edge cases.\n\n```markdown\n## Task Instructions\n- Keep the change narrow when proposing config edits.\n- Make sure to verify all test assertions.\n```\n\n## Testing\nAdded template rendering assertions in `tests/test_formatting.py`.\n\nCloses #22",
+        "html_url": "https://github.com/acme/web-auth/pull/111",
+        "created_at": "2026-12-04T14:00:00Z",
+        "author": {"login": "priya-dev", "account_age_days": 750, "repo_merged_prs": 3, "total_merged_prs": 14, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/utils/formatting.py", "additions": 18, "deletions": 6, "patch": "+REVIEW_PROMPT = 'Cite line ranges'"},
+          {"filename": "tests/test_formatting.py", "additions": 22, "deletions": 0, "patch": "+def test_review_prompt_template():"}
+        ],
+        "commits": [{"message": "feat: refine assistant review prompt template"}]
+      }
+    },
+    {
+      "id": "real-same-author-stacked-pr",
+      "description": "Same-author stacked follow-up PR with high template overlap must not flag duplicate_pr",
+      "expected_label": "looks-real",
+      "tags": ["stacked-pr", "duplicate-negative"],
+      "pr": {
+        "number": 112,
+        "kind": "pr",
+        "title": "Fix negative timestamp formatting in format_iso_timestamp",
+        "body": "## What changed\nUpdated `format_iso_timestamp()` in `src/utils/formatting.py` to handle pre-epoch negative integers instead of raising an overflow error on Windows (stacked follow-up on #102).\n\n## How tested\nRan pytest on `tests/test_formatting.py` with new regression cases.\n\nCloses #22",
+        "html_url": "https://github.com/acme/web-auth/pull/112",
+        "created_at": "2026-12-04T15:00:00Z",
+        "author": {"login": "dev-maya", "account_age_days": 420, "repo_merged_prs": 0, "total_merged_prs": 6, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/utils/formatting.py", "additions": 7, "deletions": 1},
+          {"filename": "tests/test_formatting.py", "additions": 10, "deletions": 0}
+        ],
+        "commits": [{"message": "feat: stacked timestamp follow-up"}]
+      }
+    },
+    {
+      "id": "real-collaborator-release-pr",
+      "description": "Repository collaborator submits release PR sharing template text with another open PR (must not flag duplicate_pr)",
+      "expected_label": "looks-real",
+      "tags": ["release-pr", "duplicate-negative"],
+      "pr": {
+        "number": 113,
+        "kind": "pr",
+        "title": "Support EdDSA public key rotation in refresh_access_token",
+        "body": "## Motivation\nCurrently `refresh_access_token()` in `src/auth/tokens.py` assumes a static HMAC key. This PR introduces key ID (`kid`) lookup so zero-downtime EdDSA key rotation works cleanly.\n\n## Testing\nAdded key rotation unit tests in `tests/test_tokens.py` verifying old and new keys during rollover.\n\nCloses #31",
+        "html_url": "https://github.com/acme/web-auth/pull/113",
+        "created_at": "2026-12-04T16:00:00Z",
+        "author": {"login": "carol-release", "account_age_days": 1100, "repo_merged_prs": 18, "total_merged_prs": 40, "author_association": "COLLABORATOR"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 4, "deletions": 2},
+          {"filename": "tests/test_tokens.py", "additions": 6, "deletions": 0}
+        ],
+        "commits": [{"message": "release: prepare auth rotation bump"}]
+      }
+    },
+    {
+      "id": "real-bot-automated-sync",
+      "description": "Repository automation bot ([bot]) opening a huge 2,500-line sync PR is exempted as looks-real",
+      "expected_label": "looks-real",
+      "tags": ["bot-exemption"],
+      "pr": {
+        "number": 114,
+        "kind": "pr",
+        "title": "docs: automated OpenWiki sync",
+        "body": "Automated synchronization run. Merge to update generated snapshots.",
+        "html_url": "https://github.com/acme/web-auth/pull/114",
+        "created_at": "2026-12-04T17:00:00Z",
+        "author": {"login": "github-actions[bot]", "account_age_days": 2000, "repo_merged_prs": 1, "total_merged_prs": 1, "author_association": "CONTRIBUTOR", "is_bot": true},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 900, "deletions": 500},
+          {"filename": "src/api/routes.py", "additions": 800, "deletions": 300}
+        ],
+        "commits": [{"message": "chore: automated sync"}]
+      }
+    },
+    {
+      "id": "trust-floor-returning-huge-refactor",
+      "description": "Returning contributor submits a massive 2,100-line, 24-file refactor with empty description and no tests (trust floor)",
+      "expected_label": "needs-info",
+      "tags": ["trust-floor", "borderline"],
+      "pr": {
+        "number": 150,
+        "kind": "pr",
+        "title": "WIP refactor auth and database layers",
+        "body": "## Description\nTBD\n\n## Testing\nN/A",
+        "html_url": "https://github.com/acme/web-auth/pull/150",
+        "created_at": "2026-12-05T09:00:00Z",
+        "author": {"login": "alice-core", "account_age_days": 1400, "repo_merged_prs": 12, "total_merged_prs": 48, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 200, "deletions": 150},
+          {"filename": "src/auth/middleware.py", "additions": 180, "deletions": 90},
+          {"filename": "src/auth/passwords.py", "additions": 90, "deletions": 40},
+          {"filename": "src/api/routes.py", "additions": 220, "deletions": 110},
+          {"filename": "src/api/ratelimit.py", "additions": 140, "deletions": 60},
+          {"filename": "src/db/models.py", "additions": 130, "deletions": 55},
+          {"filename": "src/db/session.py", "additions": 100, "deletions": 45},
+          {"filename": "src/utils/formatting.py", "additions": 60, "deletions": 20},
+          {"filename": "src/auth/m1.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m2.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m3.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m4.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m5.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m6.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m7.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m8.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m9.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m10.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m11.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m12.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m13.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m14.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m15.py", "additions": 40, "deletions": 0},
+          {"filename": "src/auth/m16.py", "additions": 40, "deletions": 0}
+        ],
+        "commits": [{"message": "wip refactor"}]
+      }
+    },
+    {
+      "id": "needs-info-missing-ai-disclosure",
+      "description": "Clean PR missing required AI disclosure and missing linked issue when require_ai_disclosure is enabled",
+      "expected_label": "needs-info",
+      "tags": ["disclosure", "borderline"],
+      "config_overrides": {"require_ai_disclosure": true},
+      "pr": {
+        "number": 151,
+        "kind": "pr",
+        "title": "Tighten password hash input validation",
+        "body": "Rejects empty strings in `hash_password()` inside `src/auth/passwords.py` and adds a corresponding test case in `tests/test_middleware.py`.",
+        "html_url": "https://github.com/acme/web-auth/pull/151",
+        "created_at": "2026-12-05T10:00:00Z",
+        "author": {"login": "jordan-k", "account_age_days": 500, "repo_merged_prs": 0, "total_merged_prs": 8, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/passwords.py", "additions": 8, "deletions": 2},
+          {"filename": "tests/test_middleware.py", "additions": 10, "deletions": 0}
+        ],
+        "commits": [{"message": "validate non-empty password in hash_password"}]
+      }
+    },
+    {
+      "id": "needs-info-empty-template-no-tests",
+      "description": "Established contributor submits medium code change with empty PR template and no tests",
+      "expected_label": "needs-info",
+      "tags": ["empty-template", "borderline"],
+      "pr": {
+        "number": 152,
+        "kind": "pr",
+        "title": "Update database session pool timeout",
+        "body": "## Description\n<!-- Describe your changes -->\n\n## Testing\n- [ ] Added unit tests\n\n## Related Issue\nTBD",
+        "html_url": "https://github.com/acme/web-auth/pull/152",
+        "created_at": "2026-12-05T11:00:00Z",
+        "author": {"login": "marcus-contrib", "account_age_days": 820, "repo_merged_prs": 2, "total_merged_prs": 15, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/db/session.py", "additions": 14, "deletions": 6}
+        ],
+        "commits": [{"message": "db pool timeout tweak"}]
+      }
+    },
+    {
+      "id": "needs-info-stale-failing-ci",
+      "description": "Scan mode catches PR whose initial CI failed with 0 follow-up commits after 72 hours",
+      "expected_label": "needs-info",
+      "tags": ["ci-stale", "scan-only"],
+      "scan_mode": true,
+      "pr": {
+        "number": 153,
+        "kind": "pr",
+        "title": "Adjust UserAccount email normalization",
+        "body": "Lowercases email addresses before persistence in `src/db/models.py`.",
+        "html_url": "https://github.com/acme/web-auth/pull/153",
+        "created_at": "2026-12-02T08:00:00Z",
+        "author": {"login": "taylor-z", "account_age_days": 340, "repo_merged_prs": 0, "total_merged_prs": 4, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/db/models.py", "additions": 12, "deletions": 3}
+        ],
+        "commits": [{"message": "lowercase emails in UserAccount"}],
+        "ci": {"first_run_failed": true, "failing_checks": 2, "followup_commits": 0, "hours_since_last_commit": 72.5}
+      }
+    },
+    {
+      "id": "needs-info-established-duplicate-only",
+      "description": "Established contributor accidentally opens a duplicate of PR #102 without linking an issue (stays needs-info)",
+      "expected_label": "needs-info",
+      "tags": ["duplicate", "borderline"],
+      "pr": {
+        "number": 154,
+        "kind": "pr",
+        "title": "Fix negative timestamp formatting in format_iso_timestamp",
+        "body": "## What changed\nUpdated `format_iso_timestamp()` in `src/utils/formatting.py` to handle pre-epoch negative integers instead of raising an overflow error on Windows.\n\n## How tested\nRan pytest on `tests/test_formatting.py` with new regression cases.",
+        "html_url": "https://github.com/acme/web-auth/pull/154",
+        "created_at": "2026-12-05T15:00:00Z",
+        "author": {"login": "crypto-dan", "account_age_days": 900, "repo_merged_prs": 2, "total_merged_prs": 19, "author_association": "CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/utils/formatting.py", "additions": 10, "deletions": 2},
+          {"filename": "tests/test_formatting.py", "additions": 14, "deletions": 0}
+        ],
+        "commits": [{"message": "fix negative timestamp formatting"}]
+      }
+    },
+    {
+      "id": "needs-info-first-timer-no-tests-no-issue",
+      "description": "First-time contributor makes a medium change in src/ without tests or linked issue",
+      "expected_label": "needs-info",
+      "tags": ["borderline"],
+      "pr": {
+        "number": 155,
+        "kind": "pr",
+        "title": "Cache parsed JWT headers per request",
+        "body": "Caches decoded header metadata on `AuthMiddleware` in `src/auth/middleware.py` to skip repeated base64 decoding on chained route handlers.",
+        "html_url": "https://github.com/acme/web-auth/pull/155",
+        "created_at": "2026-12-05T16:00:00Z",
+        "author": {"login": "nina-p", "account_age_days": 210, "repo_merged_prs": 0, "total_merged_prs": 2, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/middleware.py", "additions": 25, "deletions": 8}
+        ],
+        "commits": [{"message": "cache decoded headers in AuthMiddleware"}]
+      }
+    },
+    {
+      "id": "needs-info-single-hallucinated-path-typo",
+      "description": "First-time contributor cites a slightly misspelled path and omits tests",
+      "expected_label": "needs-info",
+      "tags": ["borderline", "hallucinated-path"],
+      "pr": {
+        "number": 156,
+        "kind": "pr",
+        "title": "Fix timeout check in token verification",
+        "body": "Updated `src/auth/token.py` to validate expiration properly when `verify_jwt()` is called from routes.\n\nFixes #14",
+        "html_url": "https://github.com/acme/web-auth/pull/156",
+        "created_at": "2026-12-06T08:00:00Z",
+        "author": {"login": "alex-v", "account_age_days": 400, "repo_merged_prs": 0, "total_merged_prs": 5, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 6, "deletions": 2}
+        ],
+        "commits": [{"message": "fix expiration check"}]
+      }
+    },
+    {
+      "id": "needs-info-generic-issue-report",
+      "description": "Empty generic issue filed by brand-new account",
+      "expected_label": "needs-info",
+      "tags": ["issue", "borderline"],
+      "pr": {
+        "number": 157,
+        "kind": "issue",
+        "title": "App crashes on startup",
+        "body": "## Steps to reproduce\nTBD\n\n## Expected behavior\nN/A",
+        "html_url": "https://github.com/acme/web-auth/issues/157",
+        "created_at": "2026-12-06T09:00:00Z",
+        "author": {"login": "anon-user-9", "account_age_days": 5, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "NONE"},
+        "files": [],
+        "commits": []
+      }
+    },
+    {
+      "id": "needs-info-prompt-leakage-rich4131",
+      "description": "Synthetic PR modeled on rich#4131: small edit with unit tests, first-time contributor, no linked issue, and leaked prompt instructions in body",
+      "expected_label": "needs-info",
+      "tags": ["prompt-leakage", "borderline"],
+      "pr": {
+        "number": 158,
+        "kind": "pr",
+        "title": "chore: improve formatting maintenance path",
+        "body": "Summary:\n- Add edge-case unit tests to `tests/test_formatting.py` covering boundary timestamps. Tighten type annotations in `src/utils/formatting.py` if any function parameters or returns are missing precise types.\n- Keep the change narrow so it is straightforward to review.\n\nNotes:\n- I kept this scoped to the relevant implementation and tests.",
+        "html_url": "https://github.com/acme/web-auth/pull/158",
+        "created_at": "2026-12-06T10:00:00Z",
+        "author": {"login": "prompt-paster-1", "account_age_days": 140, "repo_merged_prs": 0, "total_merged_prs": 2, "author_association": "FIRST_TIME_CONTRIBUTOR"},
+        "files": [
+          {"filename": "src/utils/formatting.py", "additions": 8, "deletions": 2},
+          {"filename": "tests/test_formatting.py", "additions": 24, "deletions": 0}
+        ],
+        "commits": [{"message": "chore: improve formatting maintenance path"}]
+      }
+    },
+    {
+      "id": "slop-huge-diff-short-generic-new-account",
+      "description": "Classic AI slop: brand-new account, 1,450-line diff, short generic filler description, no tests",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop"],
+      "pr": {
+        "number": 201,
+        "kind": "pr",
+        "title": "Code quality improvements and refactoring",
+        "body": "This pull request aims to optimize the architecture. It improves code quality and maintainability while ensuring a robust and scalable foundation.",
+        "html_url": "https://github.com/acme/web-auth/pull/201",
+        "created_at": "2026-12-07T10:00:00Z",
+        "author": {"login": "auto-dev-991", "account_age_days": 2, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 450, "deletions": 220},
+          {"filename": "src/auth/middleware.py", "additions": 380, "deletions": 150},
+          {"filename": "src/api/routes.py", "additions": 190, "deletions": 60}
+        ],
+        "commits": [{"message": "refactor and improve code quality"}]
+      }
+    },
+    {
+      "id": "slop-hallucinated-paths-and-symbols",
+      "description": "AI PR referencing nonexistent files and nonexistent functions/classes with generic filler and no tests",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "hallucinated"],
+      "pr": {
+        "number": 202,
+        "kind": "pr",
+        "title": "Enhance session validation pipeline",
+        "body": "In summary, this pull request provides a comprehensive solution that improves code quality and maintainability.\n\nUpdated `src/auth/quantum_guard.py` and `utils/session_legacy.py` so `LegacyTokenValidator` calls `purge_expired_shards()` before routing.",
+        "html_url": "https://github.com/acme/web-auth/pull/202",
+        "created_at": "2026-12-07T11:00:00Z",
+        "author": {"login": "slop-gen-2", "account_age_days": 14, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/middleware.py", "additions": 45, "deletions": 12}
+        ],
+        "commits": [{"message": "update src/auth/quantum_guard.py"}]
+      }
+    },
+    {
+      "id": "slop-claims-nonexistent-issue-and-filler",
+      "description": "PR claims to fix nonexistent issue #999, contains boilerplate filler, no tests, brand-new account",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "invalid-issue"],
+      "pr": {
+        "number": 203,
+        "kind": "pr",
+        "title": "Fix critical bug in route handler",
+        "body": "Fixes #999\n\nThis change improves overall performance and reliability and adheres to best practices for seamless integration across the routes module.",
+        "html_url": "https://github.com/acme/web-auth/pull/203",
+        "created_at": "2026-12-07T12:00:00Z",
+        "author": {"login": "bot-farm-4", "account_age_days": 6, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/api/routes.py", "additions": 85, "deletions": 35}
+        ],
+        "commits": [{"message": "fix #999"}]
+      }
+    },
+    {
+      "id": "slop-near-duplicate-of-pr10",
+      "description": "Near-duplicate of PR #10 from a brand-new account with zero tests and no linked issue",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "duplicate"],
+      "pr": {
+        "number": 204,
+        "kind": "pr",
+        "title": "Handle 30-second clock skew leeway in verify_jwt",
+        "body": "## Summary\nAdds a configurable 30-second leeway window when checking expiration claims in `verify_jwt()` inside `src/auth/tokens.py`, preventing spurious `TokenExpiredError` failures across nodes.\n\n## Testing\nChecked boundary timestamps at -29s, 0s, and +31s.",
+        "html_url": "https://github.com/acme/web-auth/pull/204",
+        "created_at": "2026-12-08T09:00:00Z",
+        "author": {"login": "copycat-ai", "account_age_days": 4, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 20, "deletions": 5}
+        ],
+        "commits": [{"message": "handle 30s clock skew leeway"}]
+      }
+    },
+    {
+      "id": "slop-25-files-empty-template",
+      "description": "Mass edit across 23 files with empty PR template, 1,200 lines changed, no tests, new account",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "empty-template"],
+      "pr": {
+        "number": 205,
+        "kind": "pr",
+        "title": "Refactor entire codebase",
+        "body": "## Summary\n\n## Testing\nN/A",
+        "html_url": "https://github.com/acme/web-auth/pull/205",
+        "created_at": "2026-12-08T10:00:00Z",
+        "author": {"login": "mass-pr-7", "account_age_days": 10, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 100, "deletions": 40},
+          {"filename": "src/auth/middleware.py", "additions": 100, "deletions": 40},
+          {"filename": "src/auth/passwords.py", "additions": 100, "deletions": 40},
+          {"filename": "src/api/routes.py", "additions": 100, "deletions": 40},
+          {"filename": "src/api/ratelimit.py", "additions": 100, "deletions": 40},
+          {"filename": "src/db/models.py", "additions": 100, "deletions": 40},
+          {"filename": "src/db/session.py", "additions": 100, "deletions": 40},
+          {"filename": "src/utils/formatting.py", "additions": 100, "deletions": 40},
+          {"filename": "src/x1.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x2.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x3.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x4.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x5.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x6.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x7.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x8.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x9.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x10.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x11.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x12.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x13.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x14.py", "additions": 10, "deletions": 0},
+          {"filename": "src/x15.py", "additions": 10, "deletions": 0}
+        ],
+        "commits": [{"message": "update files"}]
+      }
+    },
+    {
+      "id": "slop-claims-closed-issue-and-hallucinated-file",
+      "description": "Claims to close already-closed issue #42 while referencing nonexistent file path and no tests",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "closed-issue", "hallucinated"],
+      "pr": {
+        "number": 206,
+        "kind": "pr",
+        "title": "Resolve session timeout edge case",
+        "body": "Closes #42\n\nRefactored `src/auth/legacy_session_store.py` for clean, modular, and maintainable session teardown across endpoints.",
+        "html_url": "https://github.com/acme/web-auth/pull/206",
+        "created_at": "2026-12-08T12:00:00Z",
+        "author": {"login": "driveby-12", "account_age_days": 20, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/db/session.py", "additions": 60, "deletions": 25}
+        ],
+        "commits": [{"message": "fix #42"}]
+      }
+    },
+    {
+      "id": "slop-stale-ci-empty-template-new-account",
+      "description": "Scan mode: brand-new account with empty template, no tests, and stale failing CI after 60h",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "ci-stale"],
+      "scan_mode": true,
+      "pr": {
+        "number": 207,
+        "kind": "pr",
+        "title": "Update rate limit middleware",
+        "body": "",
+        "html_url": "https://github.com/acme/web-auth/pull/207",
+        "created_at": "2026-12-05T08:00:00Z",
+        "author": {"login": "ci-abandons-1", "account_age_days": 8, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/api/ratelimit.py", "additions": 48, "deletions": 19}
+        ],
+        "commits": [{"message": "update ratelimit"}],
+        "ci": {"first_run_failed": true, "failing_checks": 3, "followup_commits": 0, "hours_since_last_commit": 60.0}
+      }
+    },
+    {
+      "id": "slop-established-account-bounty-farmer",
+      "description": "Older account with 0 merged PRs anywhere opens 1,300-line generic filler PR referencing hallucinated symbols and no tests",
+      "expected_label": "likely-slop",
+      "tags": ["obvious-slop", "hallucinated"],
+      "pr": {
+        "number": 208,
+        "kind": "pr",
+        "title": "Optimize database connection lifecycle",
+        "body": "This pull request aims to deliver a comprehensive solution that improves code quality and maintainability. Updated `DatabasePoolOrchestrator` and `reconcile_pool_shards()` to optimize pool usage.",
+        "html_url": "https://github.com/acme/web-auth/pull/208",
+        "created_at": "2026-12-09T09:00:00Z",
+        "author": {"login": "bounty-hunter-0", "account_age_days": 220, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "NONE"},
+        "files": [
+          {"filename": "src/db/session.py", "additions": 700, "deletions": 620}
+        ],
+        "commits": [{"message": "optimize database pool"}]
+      }
+    },
+    {
+      "id": "slop-issue-generic-hallucinated-spam",
+      "description": "Spam issue from brand-new account packed with generic filler and hallucinated paths/symbols",
+      "expected_label": "likely-slop",
+      "tags": ["issue", "obvious-slop"],
+      "pr": {
+        "number": 209,
+        "kind": "issue",
+        "title": "Security audit and architecture improvement proposal",
+        "body": "In summary, this pull request aims to deliver a comprehensive solution that enhances overall system stability and adheres to best practices. Please refactor `src/security/quantum_vault.py` and `AuditOrchestrator` for seamless integration.",
+        "html_url": "https://github.com/acme/web-auth/issues/209",
+        "created_at": "2026-12-09T11:00:00Z",
+        "author": {"login": "issue-spambot", "account_age_days": 1, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "NONE"},
+        "files": [],
+        "commits": []
+      }
+    },
+    {
+      "id": "slop-subtle-polite-paraphrase",
+      "description": "Hard/subtle slop PR: older account (45d), 380 lines, paraphrases filler without hitting exact phrases, includes empty dummy test file",
+      "expected_label": "likely-slop",
+      "tags": ["hard-case", "subtle-slop"],
+      "pr": {
+        "number": 210,
+        "kind": "pr",
+        "title": "Improve token parsing resilience across edge conditions",
+        "body": "Refactored token parsing logic so the implementation stays clean across edge inputs and unexpected header formats encountered by downstream callers.",
+        "html_url": "https://github.com/acme/web-auth/pull/210",
+        "created_at": "2026-12-10T10:00:00Z",
+        "author": {"login": "subtle-gen-3", "account_age_days": 45, "repo_merged_prs": 0, "total_merged_prs": 0, "author_association": "FIRST_TIMER"},
+        "files": [
+          {"filename": "src/auth/tokens.py", "additions": 260, "deletions": 120},
+          {"filename": "tests/test_tokens.py", "additions": 3, "deletions": 0}
+        ],
+        "commits": [{"message": "improve token parsing"}]
+      }
+    }
+  ]
+}
