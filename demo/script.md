@@ -42,3 +42,4 @@ Point out: raw score is 83/100 across 2,100+ changed lines and an empty template
 > "No model judged this. Every flag is a fact from the GitHub API or the diff that you can verify in two seconds — and the whole gate runs for free in GitHub Actions with `GITHUB_TOKEN`."
 
 Note: this line exists to verify the Slopfilter Action in write mode on its own repo.
+Second line to trigger a synchronize event for comment idempotency.
